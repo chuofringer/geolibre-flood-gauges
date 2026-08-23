@@ -280,7 +280,8 @@
 .fg-status {
   position: fixed;
   left: 12px;
-  bottom: 3.5rem;
+  /* Clear the host app's bottom bars and the iOS home-indicator inset. */
+  bottom: calc(6.5rem + env(safe-area-inset-bottom, 0px));
   z-index: 20;
   display: flex;
   align-items: center;
@@ -303,6 +304,27 @@
 .fg-status[data-state="error"] {
   background: #78350f;
   color: #fef3c7;
+}
+
+/* First load / first-load failure: no data on the map yet, so the chip is
+ * the only feedback — center it over the viewport, sized up, clear of any
+ * host chrome (mobile hosts overlay both the top toolbar and bottom bars). */
+.fg-status--initial {
+  left: 50%;
+  bottom: auto;
+  top: 40%;
+  transform: translateX(-50%);
+  max-width: min(24rem, calc(100vw - 32px));
+  padding: 12px 18px;
+  border: 1px solid hsl(var(--border));
+  border-radius: 999px;
+  font-size: 14px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+}
+
+.fg-status--initial .fg-status-spinner {
+  width: 16px;
+  height: 16px;
 }
 
 .fg-status-spinner {

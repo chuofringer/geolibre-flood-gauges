@@ -352,7 +352,10 @@ describe("GaugeLayerManager", () => {
     const manager = new GaugeLayerManager(host.app, vi.fn());
     const startPromise = manager.start();
     expect(manager.getLoadState()).toBe("loading");
-    expect(document.querySelector(".fg-status")?.textContent).toMatch(/Loading gauges/);
+    const chip = document.querySelector(".fg-status");
+    expect(chip?.textContent).toMatch(/Loading gauges/);
+    // No data yet: the chip takes the prominent centered placement.
+    expect(chip?.classList.contains("fg-status--initial")).toBe(true);
 
     release();
     await startPromise;
@@ -361,6 +364,34 @@ describe("GaugeLayerManager", () => {
 
     manager.stop();
     expect(document.querySelector(".fg-status")).toBeNull();
+  });
+
+  it("refresh chip stays in the corner once data exists", async () => {
+    stubFetchOnce(collection([gauge()]));
+    const manager = new GaugeLayerManager(host.app, vi.fn());
+    await manager.start();
+    expect(document.querySelector(".fg-status")).toBeNull();
+
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        await gate;
+        return new Response(JSON.stringify(collection([gauge()])), { status: 200 });
+      }),
+    );
+    const refreshPromise = manager.refreshNow();
+    const chip = document.querySelector(".fg-status");
+    expect(chip?.textContent).toMatch(/Refreshing gauges/);
+    expect(chip?.classList.contains("fg-status--initial")).toBe(false);
+
+    release();
+    await refreshPromise;
+    expect(document.querySelector(".fg-status")).toBeNull();
+    manager.stop();
   });
 
   it("times out a hung fetch so inFlight cannot stick, then retry works", async () => {
