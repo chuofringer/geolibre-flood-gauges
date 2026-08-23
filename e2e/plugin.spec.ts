@@ -24,12 +24,24 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const page1 = JSON.parse(readFileSync(join(__dirname, "fixtures/mapserver-page-1.json"), "utf8"));
 const page2 = JSON.parse(readFileSync(join(__dirname, "fixtures/mapserver-page-2.json"), "utf8"));
 
+// Observation times must be *relative to now*: buildSeries clips the
+// hydrograph to a ±3-day window, so a hard-coded validTime silently ages
+// out and the canvas assertion starts failing days later (bit us on
+// 2026-08-23 when the frozen 2026-08-19 fixtures crossed the window edge).
+const OBS_TIME = new Date(Date.now() - 5 * 60 * 1000).toISOString();
+const OBS_TIME_REFRESHED = new Date(Date.now() - 2 * 60 * 1000).toISOString();
+interface MapServerFixture {
+  features: { properties: { obstime: string } }[];
+}
+for (const f of (page1 as MapServerFixture).features) f.properties.obstime = OBS_TIME;
+for (const f of (page2 as MapServerFixture).features) f.properties.obstime = OBS_TIME_REFRESHED;
+
 const LAYER_NAME = "US Live Flood Gauges (NOAA)";
 
 const NWPS_STAGEFLOW = {
   observed: {
     primaryUnits: "ft",
-    data: [{ validTime: "2026-08-19T11:55:00Z", primary: 12.3, secondary: null }],
+    data: [{ validTime: OBS_TIME, primary: 12.3, secondary: null }],
   },
   forecast: { primaryUnits: "ft", data: [] },
 };
