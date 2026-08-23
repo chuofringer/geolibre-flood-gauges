@@ -33,6 +33,11 @@ export class StatusChip {
     const el = this.root;
     if (!el) return;
     el.replaceChildren();
+    // With no data yet the map is empty and the chip is the only signal, so
+    // promote it to a prominent center placement (mobile hosts also cover the
+    // bottom-left corner with their own bars). Once data exists, refresh and
+    // stale-error states stay out of the way in the corner.
+    el.classList.toggle("fg-status--initial", !view.hasData);
 
     if (view.state === "loading") {
       el.dataset.state = "loading";
