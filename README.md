@@ -71,8 +71,10 @@ noting any deviation.
 ## Usage
 
 A status chip shows only while NOAA is loading or failed — **Loading
-gauges…** on first load (**Refreshing gauges…** after that). It hides
-when NOAA is healthy. If the fetch fails or is aborted after ~45s, the
+gauges…** on first load (**Refreshing gauges…** after that). While no
+data exists yet (first load, or a failed first load) the chip is centered
+over the map so it can't hide behind host toolbars on phones; once data
+is on the map it moves to a quiet corner. It hides when NOAA is healthy. If the fetch fails or is aborted after ~45s, the
 chip shows **Unable to reach NOAA.** (or **Unable to reach NOAA. Showing
 last load.** when a prior load exists) and **Retry**.
 
