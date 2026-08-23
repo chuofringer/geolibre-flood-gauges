@@ -1,0 +1,105 @@
+name: Marketplace PR
+
+# On every v* release tag, stage the new bundle into our fork of
+# opengeos/geolibre-plugins and open (or update) the upstream PR.
+#
+# Requires a MARKETPLACE_TOKEN repo secret: a fine-grained PAT with
+# contents:write on chuofringer/geolibre-plugins and permission to open PRs
+# on opengeos/geolibre-plugins. Without the secret the workflow skips with a
+# notice instead of failing the release.
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+jobs:
+  marketplace-pr:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check for MARKETPLACE_TOKEN
+        id: token
+        env:
+          MARKETPLACE_TOKEN: ${{ secrets.MARKETPLACE_TOKEN }}
+        run: |
+          if [ -z "$MARKETPLACE_TOKEN" ]; then
+            echo "::notice::MARKETPLACE_TOKEN secret not set — skipping marketplace PR."
+            echo "present=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.token.outputs.present == 'true'
+
+      - uses: actions/setup-node@v4
+        if: steps.token.outputs.present == 'true'
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Build and validate the bundle
+        if: steps.token.outputs.present == 'true'
+        run: |
+          npm ci
+          npm run build:geolibre
+          npm run validate:plugin
+
+      - name: Check out the marketplace fork
+        if: steps.token.outputs.present == 'true'
+        uses: actions/checkout@v4
+        with:
+          repository: chuofringer/geolibre-plugins
+          token: ${{ secrets.MARKETPLACE_TOKEN }}
+          path: marketplace
+          fetch-depth: 0
+
+      - name: Stage bundle, minify, and push the release branch
+        if: steps.token.outputs.present == 'true'
+        run: |
+          VERSION=$(node -p "require('./geolibre-plugin/plugin.json').version")
+          BRANCH="add-geolibre-flood-gauges-$VERSION"
+          # Branch from the upstream default branch, not the fork's possibly
+          # stale main, so the PR carries only our plugin's changes.
+          git -C marketplace remote add upstream https://github.com/opengeos/geolibre-plugins
+          git -C marketplace fetch upstream main
+          git -C marketplace checkout -B "$BRANCH" upstream/main
+          node scripts/sync-marketplace.mjs marketplace
+          cd marketplace
+          npm ci
+          npm run minify
+          # The registry is prettier-formatted (marketplace pre-commit);
+          # match it so the PR diff stays clean.
+          npx --yes prettier --write plugin-registry.json plugins/geolibre-flood-gauges/plugin.json
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add plugins/geolibre-flood-gauges plugin-registry.json
+          git commit -m "Update US Live Flood Gauges (geolibre-flood-gauges) to $VERSION"
+          git push -u origin "$BRANCH" --force-with-lease
+          echo "BRANCH=$BRANCH" >> "$GITHUB_ENV"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+
+      - name: Open the upstream PR if none exists
+        if: steps.token.outputs.present == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.MARKETPLACE_TOKEN }}
+        run: |
+          EXISTING=$(gh pr list --repo opengeos/geolibre-plugins \
+            --head "chuofringer:$BRANCH" --json number --jq 'length')
+          if [ "$EXISTING" -gt 0 ]; then
+            echo "PR already open for $BRANCH — the push updated it."
+            exit 0
+          fi
+          gh pr create --repo opengeos/geolibre-plugins \
+            --head "chuofringer:$BRANCH" \
+            --title "Update US Live Flood Gauges (geolibre-flood-gauges) to $VERSION" \
+            --body "$(cat <<EOF
+          Updates **US Live Flood Gauges** to **$VERSION**, built from
+          [chuofringer/geolibre-flood-gauges v$VERSION](https://github.com/chuofringer/geolibre-flood-gauges/releases/tag/v$VERSION).
+
+          - Bundle rebuilt from source (\`npm run build:geolibre\`) and validated with the registry conformance checks (\`npm run validate:plugin\`).
+          - Whitespace-minified with this repo's \`npm run minify\` (fork branches can't receive the CI auto-push).
+          - Release notes: https://github.com/chuofringer/geolibre-flood-gauges/releases/tag/v$VERSION
+          EOF
+          )"

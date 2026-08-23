@@ -115,6 +115,31 @@ npm run lint
 npm run typecheck
 ```
 
+### Releasing to the marketplace
+
+The plugin is listed in the official registry
+([opengeos/geolibre-plugins](https://github.com/opengeos/geolibre-plugins)),
+which is curated by PR. Pushing a `v*` tag runs two workflows: **Release**
+attaches the side-load zip to a GitHub release, and **Marketplace PR**
+(`.github/workflows/marketplace-pr.yml`) rebuilds the bundle, stages it into
+our fork of the marketplace via `npm run sync:marketplace`, runs the
+marketplace's own `npm run minify` (its CI can't push minified bundles back to
+fork branches), pushes an `add-geolibre-flood-gauges-<version>` branch, and
+opens the upstream PR. It needs a `MARKETPLACE_TOKEN` repo secret (a PAT with
+write access to the fork and PR permission upstream) and skips harmlessly
+without one. To stage a release by hand instead:
+
+```bash
+npm run build:geolibre && npm run validate:plugin
+npm run sync:marketplace -- ../geolibre-plugins   # a local marketplace checkout
+cd ../geolibre-plugins && npm run minify           # then commit + PR upstream
+```
+
+Note the registry-injected `style` CSS is global in the host app: vendor CSS
+must stay scoped (the `scope-uplot-css` plugin in `vite.geolibre.config.ts`
+prefixes uPlot's stylesheet under `.fg-hydrograph`; `validate:plugin` fails
+if an unscoped vendor selector reappears).
+
 The vendored GeoLibre host contract lives in `src/host/geolibre-api.ts`
 (types only, no runtime) — see that file's header for why it's vendored
 rather than imported from `geolibre-plugin-template`.

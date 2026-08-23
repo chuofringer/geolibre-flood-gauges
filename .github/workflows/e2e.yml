@@ -9,6 +9,12 @@ on:
       - "src/**"
       - "e2e/**"
       - "playwright.config.ts"
+      # Bundle-affecting build inputs — a vite or build-script change can
+      # alter the shipped bundle (e.g. CSS scoping) without touching src/.
+      - "vite.geolibre.config.ts"
+      - "scripts/**"
+      - "package.json"
+      - "package-lock.json"
 
 # Pinned deliberately (plan D6/T4) — bump this ref on purpose, not silently.
 # Update alongside geolibre-plugin/plugin.json's registry `minGeoLibreVersion`

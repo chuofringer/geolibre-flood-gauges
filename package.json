@@ -15,6 +15,7 @@
     "build:geolibre": "vite build --config vite.geolibre.config.ts",
     "package:geolibre": "npm run build:geolibre && node scripts/package-geolibre-plugin.mjs",
     "serve:geolibre": "node scripts/serve-geolibre-plugin.mjs",
+    "sync:marketplace": "node scripts/sync-marketplace.mjs",
     "test": "vitest --run",
     "test:e2e": "playwright test",
     "lint": "eslint . --report-unused-disable-directives --max-warnings 0",

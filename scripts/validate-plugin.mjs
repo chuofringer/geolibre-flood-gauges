@@ -60,6 +60,20 @@ async function main() {
     return report();
   }
 
+  // Registry review requirement (geolibre-plugins e3d61f2): the globally
+  // injected stylesheet must not define unprefixed uPlot vendor selectors.
+  const styleCss = await readFile(stylePath, "utf8");
+  for (const match of styleCss.matchAll(/(?:^|\})([^{}]+)\{/g)) {
+    for (const part of match[1].split(",")) {
+      const selector = part.trim();
+      if (selector.startsWith("@") || !/\.(uplot|u-)/.test(selector)) continue;
+      assert(
+        selector.startsWith(".fg-hydrograph"),
+        `style.css has an unscoped uPlot vendor selector "${selector}" — the scope-uplot-css vite plugin is not applying`,
+      );
+    }
+  }
+
   const totalBytes = entryStat.size + styleStat.size;
   assert(
     totalBytes <= MAX_BUNDLE_BYTES,
